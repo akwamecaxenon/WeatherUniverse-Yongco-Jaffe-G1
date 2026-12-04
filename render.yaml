@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: weather-universe
+    runtime: python
+    branch: main
+    plan: free
+    buildCommand: "./build.sh"
+    startCommand: "gunicorn WeatherUniverse.wsgi:application --bind 0.0.0.0:$PORT"
+    envVars:
+      - key: DEBUG
+        value: "False"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: PYTHON_VERSION
+        value: "3.12.8"
