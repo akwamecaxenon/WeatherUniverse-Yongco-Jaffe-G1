@@ -156,14 +156,13 @@ class WeatherReading(models.Model):
         ]
 
     def save(self, *args, **kwargs):
-        # Business rule: mark severe automatically if thresholds or severe condition are met
-        if (
+        # Business rule: always recompute severe status from current thresholds/conditions
+        self.is_severe = (
             self.condition in (self.Condition.THUNDERSTORM, self.Condition.TYPHOON)
             or self.wind_speed_kmh >= 60
             or self.rain_probability_pct >= 85
             or self.temperature_c >= 38
-        ):
-            self.is_severe = True
+        )
         super().save(*args, **kwargs)
 
     def __str__(self):

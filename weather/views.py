@@ -23,10 +23,11 @@ def my_locations(request):
         .select_related('location')
         .prefetch_related('location__readings')
     )
-    # Attach latest reading per location
+    # Attach latest reading per location from the prefetched cache (avoids N+1 queries)
     location_cards = []
     for ul in locations:
-        latest = ul.location.readings.first()
+        readings = list(ul.location.readings.all())
+        latest = readings[0] if readings else None
         location_cards.append({'user_loc': ul, 'latest': latest})
     return render(request, 'weather/my_locations.html', {'location_cards': location_cards})
 
@@ -93,10 +94,17 @@ def delete_user_location(request, pk):
 
 @role_required(User.Role.USER)
 def my_alerts(request):
-    rules = WeatherAlertRule.objects.filter(user=request.user).select_related('user_location__location')
+    rules = list(
+        WeatherAlertRule.objects.filter(user=request.user)
+        .select_related('user_location__location')
+        .prefetch_related('user_location__location__readings')
+    )
     triggered = []
-    for rule in rules.filter(is_active=True):
-        latest = rule.user_location.location.readings.first()
+    for rule in rules:
+        if not rule.is_active:
+            continue
+        readings = list(rule.user_location.location.readings.all())
+        latest = readings[0] if readings else None
         if not latest:
             continue
         val = None

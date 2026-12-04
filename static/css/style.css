@@ -23,9 +23,9 @@ h2{font-family:Cambria,Georgia,serif;color:var(--deep);margin:0 0 .3em;font-size
 .badge-admin{background:var(--sun);color:var(--ink)}
 .field{margin-bottom:1rem}
 label{display:block;font-weight:bold;margin-bottom:.25rem}
-input[type=text],input[type=email],input[type=password],input[type=file]{width:100%;padding:.6rem .7rem;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff}
-input:focus{outline:2px solid var(--teal);border-color:var(--teal)}
-.has-error input{border-color:var(--red)}
+input[type=text],input[type=email],input[type=password],input[type=file],input[type=number],select{width:100%;padding:.6rem .7rem;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff}
+input:focus,select:focus{outline:2px solid var(--teal);border-color:var(--teal)}
+.has-error input,.has-error select{border-color:var(--red)}
 .help{color:var(--muted);font-size:.85rem;margin-top:.25rem}.help ul{margin:.2rem 0;padding-left:1.2rem}
 .error{color:var(--red);font-size:.9rem;margin-top:.25rem}
 .btn{display:inline-block;padding:.6rem 1.2rem;border-radius:8px;background:var(--teal);color:#fff;text-decoration:none;border:0;font:inherit;font-weight:bold;cursor:pointer}
