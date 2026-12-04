@@ -203,7 +203,7 @@ class AdminWeatherManagementTests(TestCase):
             follow=True,
         )
         self.assertRedirects(response, reverse('weather:manage_locations'))
-        self.assertContains(response, 'Supported location "Lapu-Lapu City" added.')
+        self.assertContains(response, 'Supported location &quot;Lapu-Lapu City&quot; added.')
         self.assertTrue(SupportedLocation.objects.filter(name='Lapu-Lapu City').exists())
 
     def test_admin_add_supported_location_invalid_coordinates_rejected(self):
