@@ -36,7 +36,7 @@
 
       <div class="actions">
         <a class="btn btn-small" href="{% url 'weather:edit_user_location' item.user_loc.pk %}">Edit</a>
-        <form method="post" action="{% url 'weather:delete_user_location' item.user_loc.pk %}" class="inline-form" onsubmit="return confirm('Remove this location?');">
+        <form method="post" action="{% url 'weather:delete_user_location' item.user_loc.pk %}" class="inline-form" onsubmit="return confirm('Remove {{ item.user_loc.location.name|escapejs }} from your monitored locations? Any alert rules for this location will also be removed.');">
           {% csrf_token %}
           <button type="submit" class="btn btn-small btn-ghost">Remove</button>
         </form>
