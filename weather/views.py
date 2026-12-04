@@ -1,5 +1,5 @@
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required
+from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
@@ -36,12 +36,17 @@ def add_user_location(request):
     if request.method == 'POST':
         form = UserLocationForm(request.POST, user=request.user)
         if form.is_valid():
-            obj = form.save(commit=False)
-            obj.user = request.user
-            obj.save()
-            messages.success(request, f'{obj.location.name} added to your monitored locations.')
-            return redirect('weather:my_locations')
-        messages.error(request, 'Could not add location. Please fix the errors below.')
+            try:
+                with transaction.atomic():
+                    obj = form.save(commit=False)
+                    obj.user = request.user
+                    obj.save()
+                messages.success(request, f'{obj.location.name} added to your monitored locations.')
+                return redirect('weather:my_locations')
+            except IntegrityError:
+                messages.error(request, 'You are already monitoring this location.')
+        else:
+            messages.error(request, 'Could not add location. Please fix the errors below.')
     else:
         form = UserLocationForm(user=request.user)
     return render(request, 'weather/user_location_form.html', {'form': form, 'title': 'Add Monitored Location'})
@@ -53,10 +58,15 @@ def edit_user_location(request, pk):
     if request.method == 'POST':
         form = UserLocationForm(request.POST, instance=user_loc, user=request.user)
         if form.is_valid():
-            form.save()
-            messages.success(request, 'Monitored location updated.')
-            return redirect('weather:my_locations')
-        messages.error(request, 'Could not update location. Please fix the errors below.')
+            try:
+                with transaction.atomic():
+                    form.save()
+                messages.success(request, 'Monitored location updated.')
+                return redirect('weather:my_locations')
+            except IntegrityError:
+                messages.error(request, 'You are already monitoring this location.')
+        else:
+            messages.error(request, 'Could not update location. Please fix the errors below.')
     else:
         form = UserLocationForm(instance=user_loc, user=request.user)
     return render(request, 'weather/user_location_form.html', {'form': form, 'title': 'Edit Monitored Location'})
@@ -67,7 +77,14 @@ def edit_user_location(request, pk):
 def delete_user_location(request, pk):
     user_loc = get_object_or_404(UserLocation, pk=pk, user=request.user)
     name = user_loc.location.name
-    user_loc.delete()
+    was_default = user_loc.is_default
+    with transaction.atomic():
+        user_loc.delete()
+        if was_default:
+            next_loc = UserLocation.objects.filter(user=request.user).first()
+            if next_loc:
+                next_loc.is_default = True
+                next_loc.save()
     messages.success(request, f'Removed {name} from your monitored locations.')
     return redirect('weather:my_locations')
 
@@ -103,12 +120,17 @@ def add_alert_rule(request):
     if request.method == 'POST':
         form = WeatherAlertRuleForm(request.POST, user=request.user)
         if form.is_valid():
-            rule = form.save(commit=False)
-            rule.user = request.user
-            rule.save()
-            messages.success(request, 'Weather alert rule created.')
-            return redirect('weather:my_alerts')
-        messages.error(request, 'Could not create alert rule. Please check your inputs.')
+            try:
+                with transaction.atomic():
+                    rule = form.save(commit=False)
+                    rule.user = request.user
+                    rule.save()
+                messages.success(request, 'Weather alert rule created.')
+                return redirect('weather:my_alerts')
+            except IntegrityError:
+                messages.error(request, 'You already have an alert rule for this location and metric.')
+        else:
+            messages.error(request, 'Could not create alert rule. Please check your inputs.')
     else:
         form = WeatherAlertRuleForm(user=request.user)
     return render(request, 'weather/alert_rule_form.html', {'form': form, 'title': 'Create Weather Alert Rule'})
@@ -120,10 +142,15 @@ def edit_alert_rule(request, pk):
     if request.method == 'POST':
         form = WeatherAlertRuleForm(request.POST, instance=rule, user=request.user)
         if form.is_valid():
-            form.save()
-            messages.success(request, 'Weather alert rule updated.')
-            return redirect('weather:my_alerts')
-        messages.error(request, 'Could not update alert rule. Please check your inputs.')
+            try:
+                with transaction.atomic():
+                    form.save()
+                messages.success(request, 'Weather alert rule updated.')
+                return redirect('weather:my_alerts')
+            except IntegrityError:
+                messages.error(request, 'You already have an alert rule for this location and metric.')
+        else:
+            messages.error(request, 'Could not update alert rule. Please check your inputs.')
     else:
         form = WeatherAlertRuleForm(instance=rule, user=request.user)
     return render(request, 'weather/alert_rule_form.html', {'form': form, 'title': 'Edit Weather Alert Rule'})
@@ -133,7 +160,8 @@ def edit_alert_rule(request, pk):
 @require_POST
 def delete_alert_rule(request, pk):
     rule = get_object_or_404(WeatherAlertRule, pk=pk, user=request.user)
-    rule.delete()
+    with transaction.atomic():
+        rule.delete()
     messages.success(request, 'Weather alert rule deleted.')
     return redirect('weather:my_alerts')
 
@@ -146,10 +174,15 @@ def manage_locations(request):
     if request.method == 'POST':
         form = SupportedLocationForm(request.POST)
         if form.is_valid():
-            loc = form.save()
-            messages.success(request, f'Supported location "{loc.name}" added.')
-            return redirect('weather:manage_locations')
-        messages.error(request, 'Failed to add location. Check the form errors.')
+            try:
+                with transaction.atomic():
+                    loc = form.save()
+                messages.success(request, f'Supported location "{loc.name}" added.')
+                return redirect('weather:manage_locations')
+            except IntegrityError:
+                messages.error(request, 'This location is already registered in Weather Universe.')
+        else:
+            messages.error(request, 'Failed to add location. Check the form errors.')
     else:
         form = SupportedLocationForm()
     return render(request, 'weather/manage_locations.html', {'locations': locations, 'form': form})
@@ -161,9 +194,10 @@ def manage_readings(request):
     if request.method == 'POST':
         form = WeatherReadingForm(request.POST)
         if form.is_valid():
-            reading = form.save(commit=False)
-            reading.recorded_by = request.user
-            reading.save()
+            with transaction.atomic():
+                reading = form.save(commit=False)
+                reading.recorded_by = request.user
+                reading.save()
             msg = f'Weather reading recorded for {reading.location.name}.'
             if reading.is_severe:
                 msg += ' Flagged as SEVERE for Disaster Universe.'
